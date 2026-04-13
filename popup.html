@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FlyAlert</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; width: 340px; background: #fff; color: #111; font-size: 13px; }
+.header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 12px; border-bottom: 1px solid #eee; }
+.logo { width: 28px; height: 28px; background: #e8f0fe; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.title { font-size: 15px; font-weight: 600; }
+.subtitle { font-size: 11px; color: #666; }
+.body { padding: 14px 16px; }
+.section-label { font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.form-group { margin-bottom: 10px; position: relative; }
+.form-group label { display: block; font-size: 11px; color: #555; margin-bottom: 3px; }
+.form-group input { width: 100%; border: 1px solid #ddd; border-radius: 6px; padding: 7px 10px; font-size: 12px; outline: none; }
+.form-group input:focus { border-color: #4285f4; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ac-drop { position: absolute; top: 56px; left: 0; right: 0; z-index: 100; background: #fff; border: 1px solid #ddd; border-radius: 6px; max-height: 120px; overflow-y: auto; }
+.ac-item { padding: 6px 10px; cursor: pointer; display: flex; justify-content: space-between; font-size: 12px; }
+.ac-item:hover { background: #f5f5f5; }
+.ac-code { color: #4285f4; font-size: 11px; font-family: monospace; }
+.track-btn { width: 100%; background: #4285f4; color: white; border: none; border-radius: 6px; padding: 9px; font-size: 13px; font-weight: 500; cursor: pointer; margin-top: 4px; }
+.track-btn:hover { background: #3574e2; }
+.track-btn:disabled { background: #ccc; cursor: not-allowed; }
+.status { margin-top: 12px; font-size: 12px; color: #333; text-align: center; min-height: 18px; }
+.status.success { color: #1a8a57; }
+.status.error { color: #d93025; }
+.divider { height: 1px; background: #eee; margin: 14px 0; }
+.routes-list { max-height: 180px; overflow-y: auto; }
+.route-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #f5f5f5; }
+.route-item:last-child { border-bottom: none; }
+.route-name { font-size: 12px; font-weight: 500; }
+.route-meta { font-size: 11px; color: #888; }
+.route-price { text-align: right; }
+.price-val { font-size: 13px; font-weight: 600; }
+.price-delta { font-size: 11px; }
+.price-delta.drop { color: #1a8a57; }
+.price-delta.rise { color: #d93025; }
+.prefs { display: flex; flex-direction: column; gap: 8px; }
+.pref-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.toggle { position: relative; width: 30px; height: 16px; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-track { position: absolute; inset: 0; border-radius: 16px; background: #ccc; cursor: pointer; transition: background .2s; }
+.toggle input:checked + .toggle-track { background: #1a8a57; }
+.toggle-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: white; transition: transform .2s; pointer-events: none; }
+.toggle input:checked ~ .toggle-thumb { transform: translateX(14px); }
+.test-btn { font-size: 11px; color: #4285f4; background: none; border: 1px solid #ddd; border-radius: 4px; padding: 4px 8px; cursor: pointer; width: 100%; margin-top: 8px; }
+.test-btn:hover { background: #f0f4ff; }
+.footer { padding: 8px 16px; border-top: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+.footer a { font-size: 11px; color: #4285f4; text-decoration: none; }
+.empty { text-align: center; color: #aaa; font-size: 12px; padding: 12px 0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">✈️</div>
+  <div>
+    <div class="title">FlyAlert</div>
+    <div class="subtitle" id="user-subtitle">Loading...</div>
+  </div>
+</div>
+
+<div class="body">
+
+  <!-- Add Route Form -->
+  <div class="section-label">Track a flight</div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label>From</label>
+      <input id="origin" placeholder="AMD" autocomplete="off" oninput="doAc('origin')" onfocus="doAc('origin')">
+      <div class="ac-drop" id="origin-ac" style="display:none"></div>
+    </div>
+    <div class="form-group">
+      <label>To</label>
+      <input id="dest" placeholder="BKK" autocomplete="off" oninput="doAc('dest')" onfocus="doAc('dest')">
+      <div class="ac-drop" id="dest-ac" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>Departure date</label>
+    <input type="date" id="dep-date">
+  </div>
+
+  <button class="track-btn" id="track-btn" onclick="trackRoute()">Track Flight</button>
+  <div class="status" id="status"></div>
+
+  <!-- Tracked Routes -->
+  <div class="divider"></div>
+  <div class="section-label">Your routes</div>
+  <div class="routes-list" id="routes-list"><div class="empty">No routes yet. Add one above.</div></div>
+
+  <!-- Settings -->
+  <div class="divider"></div>
+  <div class="section-label">Alerts</div>
+  <div class="prefs">
+    <div class="pref-row">
+      Browser notifications
+      <label class="toggle">
+        <input type="checkbox" id="pref-browser" onchange="savePref()">
+        <span class="toggle-track"></span><span class="toggle-thumb"></span>
+      </label>
+    </div>
+    <div class="pref-row">
+      Sound alerts
+      <label class="toggle">
+        <input type="checkbox" id="pref-sound" onchange="savePref()">
+        <span class="toggle-track"></span><span class="toggle-thumb"></span>
+      </label>
+    </div>
+    <div class="pref-row">
+      Email alerts
+      <label class="toggle">
+        <input type="checkbox" id="pref-email" onchange="savePref()">
+        <span class="toggle-track"></span><span class="toggle-thumb"></span>
+      </label>
+    </div>
+  </div>
+  <button class="test-btn" onclick="testNotification()">Test notification + sound</button>
+
+</div>
+
+<div class="footer">
+  <span id="last-check" style="font-size:11px;color:#aaa;"></span>
+  <a href="https://flyalert.app/dashboard" target="_blank">Open dashboard</a>
+</div>
+
+<script>
+const API = "https://api.flyalert.app"; // update for dev
+let TOKEN = null;
+let SELECTED_ORIGIN = null;
+let SELECTED_DEST = null;
+
+async function init() {
+  const data = await chrome.storage.local.get(["token", "notificationPrefs", "lastCheck"]);
+  TOKEN = data.token;
+
+  if (!TOKEN) {
+    document.getElementById("user-subtitle").textContent = "Not logged in";
+    document.getElementById("track-btn").disabled = true;
+    return;
+  }
+
+  document.getElementById("user-subtitle").textContent = "Monitoring prices";
+
+  const prefs = data.notificationPrefs || { browser: true, sound: true, email: true };
+  document.getElementById("pref-browser").checked = prefs.browser;
+  document.getElementById("pref-sound").checked = prefs.sound;
+  document.getElementById("pref-email").checked = prefs.email;
+
+  if (data.lastCheck) {
+    const mins = Math.round((Date.now() - data.lastCheck) / 60000);
+    document.getElementById("last-check").textContent = `Checked ${mins}m ago`;
+  }
+
+  loadRoutes();
+}
+
+async function loadRoutes() {
+  try {
+    const res = await fetch(`${API}/api/routes`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    const routes = await res.json();
+    const el = document.getElementById("routes-list");
+    if (!routes.length) {
+      el.innerHTML = '<div class="empty">No routes yet. Add one above.</div>';
+      return;
+    }
+    el.innerHTML = routes.map(r => {
+      const delta = r.lastPrice && r.prevPrice ? r.lastPrice - r.prevPrice : 0;
+      return `<div class="route-item">
+        <div>
+          <div class="route-name">${r.from} → ${r.to}</div>
+          <div class="route-meta">${r.departureDate}</div>
+        </div>
+        <div class="route-price">
+          <div class="price-val">${r.lastPrice ? "₹" + r.lastPrice.toLocaleString("en-IN") : "—"}</div>
+          ${delta ? `<div class="price-delta ${delta < 0 ? "drop" : "rise"}">${delta < 0 ? "↓" : "↑"} ₹${Math.abs(delta).toLocaleString("en-IN")}</div>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function doAc(field) {
+  const inp = document.getElementById(field === "origin" ? "origin" : "dest");
+  const drop = document.getElementById(field === "origin" ? "origin-ac" : "dest-ac");
+  const q = inp.value.trim();
+  if (q.length < 2) { drop.style.display = "none"; return; }
+  try {
+    const res = await fetch(`${API}/api/airports?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    const airports = await res.json();
+    if (!airports.length) { drop.style.display = "none"; return; }
+    drop.style.display = "block";
+    drop.innerHTML = airports.map(a =>
+      `<div class="ac-item" onclick="selectAc('${field}','${a.code}','${a.name}')">
+        <span>${a.name}</span><span class="ac-code">${a.code}</span>
+      </div>`
+    ).join("");
+  } catch { drop.style.display = "none"; }
+}
+
+function selectAc(field, code, name) {
+  const inp = document.getElementById(field === "origin" ? "origin" : "dest");
+  inp.value = `${code}`;
+  if (field === "origin") SELECTED_ORIGIN = { code, name };
+  else SELECTED_DEST = { code, name };
+  document.getElementById(field === "origin" ? "origin-ac" : "dest-ac").style.display = "none";
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest(".form-group")) {
+    document.querySelectorAll(".ac-drop").forEach(d => d.style.display = "none");
+  }
+});
+
+async function trackRoute() {
+  const from = document.getElementById("origin").value.trim().toUpperCase();
+  const to = document.getElementById("dest").value.trim().toUpperCase();
+  const date = document.getElementById("dep-date").value;
+  if (!from || !to || !date) {
+    setStatus("Please fill in all fields", "error");
+    return;
+  }
+  const btn = document.getElementById("track-btn");
+  btn.disabled = true;
+  btn.textContent = "Adding...";
+  try {
+    const res = await fetch(`${API}/api/routes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ from, to, fromName: SELECTED_ORIGIN?.name, toName: SELECTED_DEST?.name, departureDate: date }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      setStatus(err.error || "Failed to add route", "error");
+    } else {
+      setStatus(`Now tracking ${from} → ${to}`, "success");
+      document.getElementById("origin").value = "";
+      document.getElementById("dest").value = "";
+      document.getElementById("dep-date").value = "";
+      SELECTED_ORIGIN = SELECTED_DEST = null;
+      loadRoutes();
+    }
+  } catch {
+    setStatus("Network error. Try again.", "error");
+  }
+  btn.disabled = false;
+  btn.textContent = "Track Flight";
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  el.className = "status " + (type || "");
+  setTimeout(() => { el.textContent = ""; el.className = "status"; }, 4000);
+}
+
+async function savePref() {
+  const prefs = {
+    browser: document.getElementById("pref-browser").checked,
+    sound: document.getElementById("pref-sound").checked,
+    email: document.getElementById("pref-email").checked,
+  };
+  await chrome.storage.local.set({ notificationPrefs: prefs });
+  if (TOKEN) {
+    fetch(`${API}/api/user/preferences`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify(prefs),
+    }).catch(() => {});
+  }
+}
+
+function testNotification() {
+  chrome.runtime.sendMessage({ type: "TEST_NOTIFICATION" });
+}
+
+init();
+</script>
+</body>
+</html>
